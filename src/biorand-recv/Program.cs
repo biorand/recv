@@ -116,10 +116,17 @@ var urlArgument = new Argument<string>("url")
     Description = "BioRand API base URI"
 };
 
-var apiKeyOption = new Option<string>("-k", [])
+const string clientIdVariable = "BIORAND_CLIENT_ID";
+const string clientSecretVariable = "BIORAND_CLIENT_SECRET";
+
+var clientIdOption = new Option<string?>("--client-id")
 {
-    Description = "API key",
-    Required = true
+    Description = $"Client ID of the app to run as. Defaults to the environment variable {clientIdVariable}"
+};
+
+var clientSecretOption = new Option<string?>("--client-secret")
+{
+    Description = $"Client secret of the app. Defaults to the environment variable {clientSecretVariable}, which keeps it out of process lists"
 };
 
 var isoFileOption = new Option<FileInfo>("-i", [])
@@ -131,15 +138,28 @@ var isoFileOption = new Option<FileInfo>("-i", [])
 var agentCommand = new Command("agent", "Run as a cloud agent")
 {
     urlArgument,
-    apiKeyOption,
+    clientIdOption,
+    clientSecretOption,
     isoFileOption
 };
 
 agentCommand.SetAction(parseResult =>
 {
     var baseUri = parseResult.GetValue(urlArgument);
-    var apiKey = parseResult.GetValue(apiKeyOption);
+    var clientId = GetOptionOrVariable(parseResult.GetValue(clientIdOption), clientIdVariable);
+    var clientSecret = GetOptionOrVariable(parseResult.GetValue(clientSecretOption), clientSecretVariable);
     var isoFile = parseResult.GetValue(isoFileOption);
+
+    if (string.IsNullOrEmpty(clientId))
+    {
+        Console.Error.WriteLine($"Client ID not specified. Use --client-id or set {clientIdVariable}.");
+        return 1;
+    }
+    if (string.IsNullOrEmpty(clientSecret))
+    {
+        Console.Error.WriteLine($"Client secret not specified. Use --client-secret or set {clientSecretVariable}.");
+        return 1;
+    }
 
     var client = new RandomizerClient(baseUri!);
     var games = client.GetGamesAsync().GetAwaiter().GetResult();
@@ -151,7 +171,7 @@ agentCommand.SetAction(parseResult =>
     }
 
     var handler = new ReCvRandomizer(isoFile!.FullName);
-    var agent = new RandomizerAgent(baseUri!, apiKey!, game.Id, handler);
+    var agent = new RandomizerAgent(baseUri!, clientId, clientSecret, game.Id, handler);
     agent.RunAsync().GetAwaiter().GetResult();
     return 0;
 });
@@ -161,6 +181,11 @@ rootCommand.Subcommands.Add(generateCommand);
 rootCommand.Subcommands.Add(agentCommand);
 
 return rootCommand.Parse(args).Invoke();
+
+static string? GetOptionOrVariable(string? option, string variable)
+{
+    return string.IsNullOrEmpty(option) ? Environment.GetEnvironmentVariable(variable) : option;
+}
 
 sealed class ConsoleRandomizerProgress : IRandomizerProgress
 {

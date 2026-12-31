@@ -18,7 +18,7 @@
     </PropertyGroup>
   </Target>
   <ItemGroup>
-    <PackageReference Include="IntelOrca.Biohazard.BioRand.Common" Version="1.6.1" />
+    <PackageReference Include="IntelOrca.Biohazard.BioRand.Common" Version="1.7.0" />
     <PackageReference Include="QRCoder" Version="1.7.0" />
   </ItemGroup>
   <ItemGroup>
